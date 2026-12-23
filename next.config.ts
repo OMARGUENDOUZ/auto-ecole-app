@@ -4,7 +4,10 @@ import path from 'path';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n.ts');
 
-// ─── En-têtes de sécurité HTTP ────────────────────────────────────────────────
+// URL du backend vers lequel /api/v1/* est proxifié (définie au build sur l'hébergeur)
+const BACKEND_URL = (process.env.BACKEND_URL || 'http://localhost:8080').replace(/\/+$/, '');
+
+// ─── En-têtes de sécurité HTTP ───────────────────────────────────────────────────────────
 
 const securityHeaders = [
   // Empêche l'intégration dans une iframe (clickjacking)
@@ -44,7 +47,7 @@ const securityHeaders = [
   },
 ];
 
-// ─── Configuration Next.js ────────────────────────────────────────────────────
+// ─── Configuration Next.js ───────────────────────────────────────────────────────────────
 
 const nextConfig: NextConfig = {
   // Compression gzip/brotli des réponses
@@ -59,7 +62,7 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
-  // ─── Optimisations de compilation ────────────────────────────────────────
+  // ─── Optimisations de compilation ───────────────────────────────────────────────
   experimental: {
     optimizePackageImports: [
   '@radix-ui/react-avatar',
@@ -79,13 +82,13 @@ const nextConfig: NextConfig = {
   'recharts',
 ],
   },
-  // ─── Proxy API pour éviter les erreurs CORS en développement ────────────────
+  // ─── Proxy API pour éviter les erreurs CORS ─────────────────────────────────
   async rewrites() {
     return {
       beforeFiles: [
         {
           source: '/api/v1/:path*',
-          destination: 'http://localhost:8080/api/v1/:path*',
+          destination: `${BACKEND_URL}/api/v1/:path*`,
         },
       ],
     };
