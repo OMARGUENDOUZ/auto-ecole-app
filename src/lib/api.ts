@@ -4,11 +4,21 @@ import { getLocalizedLoginPath } from '@/src/lib/navigation';
 
 // En développement, utilise le proxy Next.js pour éviter les erreurs CORS
 // En production, utilise l'URL fournie en variable d'environnement
-const API_URL = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
+const RAW_API_URL = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
+
+// Les routes du front (/students, /auth/login...) sont relatives à /api/v1 :
+// on garantit que le suffixe est présent, que la variable le contienne ou non.
+function normalizeBaseUrl(url: string): string {
+  const trimmed = url.replace(/\/+$/, '');
+  return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`;
+}
+
+const API_URL = normalizeBaseUrl(RAW_API_URL);
 
 export const api = axios.create({
   baseURL: API_URL,
-  timeout: 10000,
+  // Un service Render gratuit peut mettre plus de 2 minutes à démarrer à froid
+  timeout: 120000,
   withCredentials: true, // envoie le cookie HttpOnly auth_token (Sprint 3)
   headers: {
     'Content-Type': 'application/json',
@@ -68,4 +78,3 @@ api.interceptors.response.use(
 );
 
 export default api;
-
