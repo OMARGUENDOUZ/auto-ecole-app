@@ -13,16 +13,36 @@ export function useCandidats(filters?: StudentFilters) {
     queryKey: ['candidats', filters],
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
-    queryFn: async () => {
-      const params = {
-        ...filters,
+    queryFn: async (): Promise<PaginatedResponse<Student>> => {
+      // GET /students renvoie une simple liste filtrée (la pagination serveur est sur
+      // /students/page, sans filtres) : on ne transmet donc que les filtres au back
+      // et on pagine côt client.
+      const params: Record<string, unknown> = { ...filters };
+      delete params.page;
+      delete params.limit;
+
+      const { data } = await api.get<Student[] | PaginatedResponse<Student>>(
+        API_ROUTES.students.list,
+        { params }
+      );
+
+      if (!Array.isArray(data)) {
+        return data;
+      }
+
+      const totalElements = data.length;
+      const totalPages = Math.max(1, Math.ceil(totalElements / limit));
+      const start = page * limit;
+
+      return {
+        content: data.slice(start, start + limit),
+        totalElements,
+        totalPages,
         page,
         size: limit,
+        first: page === 0,
+        last: page >= totalPages - 1,
       };
-
-      // Le backend retourne toujours PaginatedResponse — pas besoin de wrapping conditionnel
-      const { data } = await api.get<PaginatedResponse<Student>>(API_ROUTES.students.list, { params });
-      return data;
     },
     retry: 1,
     retryDelay: 1000,
