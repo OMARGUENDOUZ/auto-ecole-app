@@ -1,54 +1,37 @@
 'use client';
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 import { User } from '@/src/types/auth';
 import { authService } from '@/src/lib/auth';
 
 interface AuthStore {
   user: User | null;
-  token: string | null;
   isAuthenticated: boolean;
-  setAuth: (user: User, token: string) => void;
+  isInitialized: boolean;
+  setUser: (user: User) => void;
   clearAuth: () => void;
-  initialize: () => void;
+  initialize: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthStore>()(
-  persist(
-    (set) => ({
-      user: null,
-      token: null,
-      isAuthenticated: false,
-      
-      setAuth: (user, token) => {
-        set({ user, token, isAuthenticated: true });
-      },
-      
-      clearAuth: () => {
-        set({ user: null, token: null, isAuthenticated: false });
-      },
-      
-      initialize: () => {
-        // Initialiser depuis localStorage au démarrage
-        const token = authService.getToken();
-        const user = authService.getUser();
-        
-        if (token && user) {
-          set({ user, token, isAuthenticated: true });
-        } else {
-          set({ user: null, token: null, isAuthenticated: false });
-        }
-      },
-    }),
-    {
-      name: 'auth-storage',
-      // Utiliser seulement les champs nécessaires pour le persist
-      partialize: (state) => ({
-        user: state.user,
-        token: state.token,
-      }),
-    }
-  )
-);
+// Pas de persistance : la source de vérité est le cookie HttpOnly (vérifié via /auth/me)
+export const useAuthStore = create<AuthStore>()((set, get) => ({
+  user: null,
+  isAuthenticated: false,
+  isInitialized: false,
 
+  setUser: (user) => {
+    set({ user, isAuthenticated: true, isInitialized: true });
+  },
+
+  clearAuth: () => {
+    set({ user: null, isAuthenticated: false, isInitialized: true });
+  },
+
+  initialize: async () => {
+    if (get().isInitialized) {
+      return;
+    }
+    const user = await authService.getCurrentUser();
+    set({ user, isAuthenticated: !!user, isInitialized: true });
+  },
+}));

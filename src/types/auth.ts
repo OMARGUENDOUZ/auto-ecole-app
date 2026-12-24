@@ -12,15 +12,8 @@ export interface User {
   role?: UserRole;
 }
 
-export interface AuthResponse {
-  token: string;
-  // TODO: enable when backend implements refresh tokens
-  refreshToken?: string;
-  user: User;
-}
-
 export interface AuthState {
   user: User | null;
-  token: string | null;
   isAuthenticated: boolean;
+  isInitialized: boolean;
 }

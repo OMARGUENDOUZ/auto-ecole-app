@@ -1,34 +1,31 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useCallback } from 'react';
 import { useAuthStore } from '@/src/store/auth-store';
 import { authService } from '@/src/lib/auth';
-import { LoginCredentials, AuthResponse } from '@/src/types/auth';
+import { LoginCredentials, User } from '@/src/types/auth';
 
 export function useAuth() {
-  const { user, token, isAuthenticated, setAuth, clearAuth, initialize } = useAuthStore();
+  const { user, isAuthenticated, isInitialized, setUser, clearAuth } = useAuthStore();
 
-  // Initialiser l'auth au montage du composant
-  useEffect(() => {
-    initialize();
-    authService.syncSession();
-  }, [initialize]);
+  const login = useCallback(
+    async (credentials: LoginCredentials): Promise<User> => {
+      const loggedUser = await authService.login(credentials);
+      setUser(loggedUser);
+      return loggedUser;
+    },
+    [setUser]
+  );
 
-  const login = async (credentials: LoginCredentials): Promise<AuthResponse> => {
-    const response = await authService.login(credentials);
-    setAuth(response.user, response.token);
-    return response;
-  };
-
-  const logout = async (): Promise<void> => {
+  const logout = useCallback(async (): Promise<void> => {
     await authService.logout();
     clearAuth();
-  };
+  }, [clearAuth]);
 
   return {
     user,
-    token,
     isAuthenticated,
+    isInitialized,
     login,
     logout,
   };

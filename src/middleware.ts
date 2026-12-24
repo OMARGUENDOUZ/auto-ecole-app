@@ -11,7 +11,7 @@ const intlMiddleware = createMiddleware({
 });
 
 // Routes protégées qui nécessitent une authentification
-const protectedRoutes = ['/candidats', '/moniteurs', '/planning-exams', '/rapports'];
+const protectedRoutes = ['/candidats', '/moniteurs', '/planning-exams', '/rapports', '/settings'];
 
 function getLocaleFromPathname(pathname: string) {
   const segments = pathname.split('/').filter(Boolean);
@@ -31,39 +31,28 @@ function withLocale(pathname: string, locale: string) {
 export function middleware(request: NextRequest) {
   // D'abord appliquer le middleware i18n
   const response = intlMiddleware(request);
-  
+
   const pathname = request.nextUrl.pathname;
   const locale = getLocaleFromPathname(pathname);
-  
-  // Vérifier si la route est protégée
-  const isProtectedRoute = protectedRoutes.some(route => 
+
+  // Présence du cookie HttpOnly posé par le backend (sa validité est vérifiée par l'API)
+  const hasSession = Boolean(request.cookies.get('auth_token')?.value);
+
+  const isProtectedRoute = protectedRoutes.some(route =>
     pathname.includes(route) && !pathname.includes('/auth')
   );
-  
-  if (isProtectedRoute) {
-    // Vérifier le token dans les cookies ou headers
-    // Note: En production, utilisez des cookies httpOnly pour plus de sécurité
-    const token = request.cookies.get('auth_token')?.value || 
-                  request.headers.get('authorization')?.replace('Bearer ', '');
-    
-    if (!token) {
-      // Rediriger vers la page de login
-      const loginUrl = new URL(withLocale('/auth/login', locale), request.url);
-      loginUrl.searchParams.set('redirect', pathname);
-      return NextResponse.redirect(loginUrl);
-    }
+
+  if (isProtectedRoute && !hasSession) {
+    const loginUrl = new URL(withLocale('/auth/login', locale), request.url);
+    loginUrl.searchParams.set('redirect', pathname);
+    return NextResponse.redirect(loginUrl);
   }
-  
-  // Si l'utilisateur est sur /auth/login et déjà authentifié, rediriger vers le dashboard
-  if (pathname.includes('/auth/login')) {
-    const token = request.cookies.get('auth_token')?.value || 
-                  request.headers.get('authorization')?.replace('Bearer ', '');
-    
-    if (token) {
-      return NextResponse.redirect(new URL(withLocale('/candidats', locale), request.url));
-    }
+
+  // Déjà connecté : pas besoin de repasser par la page de login
+  if (pathname.includes('/auth/login') && hasSession) {
+    return NextResponse.redirect(new URL(withLocale('/candidats', locale), request.url));
   }
-  
+
   return response;
 }
 

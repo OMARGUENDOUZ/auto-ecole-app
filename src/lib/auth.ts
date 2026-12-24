@@ -1,138 +1,34 @@
 import api from './api';
 import { API_ROUTES } from './api-routes';
-import { LoginCredentials, AuthResponse, User } from '@/src/types/auth';
-import { safeLocalStorage } from '@/src/hooks/use-storage';
+import { LoginCredentials, User } from '@/src/types/auth';
 
 // Re-exports depuis navigation.ts pour maintenir la rétrocompatibilité
 export { getLocaleFromPathname, getLocalizedLoginPath } from '@/src/lib/navigation';
 
-const TOKEN_KEY = 'auth_token';
-const REFRESH_TOKEN_KEY = 'refresh_token';
-const USER_KEY = 'auth_user';
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-
-function setAuthCookie(token: string) {
-  if (typeof document === 'undefined') {
-    return;
-  }
-
-  document.cookie = `${TOKEN_KEY}=${encodeURIComponent(token)}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax`;
-}
-
-function removeAuthCookie() {
-  if (typeof document === 'undefined') {
-    return;
-  }
-
-  document.cookie = `${TOKEN_KEY}=; Path=/; Max-Age=0; SameSite=Lax`;
-}
-
-function syncCookieWithStorage() {
-  const token = safeLocalStorage().getItem(TOKEN_KEY);
-
-  if (token) {
-    setAuthCookie(token);
-  } else {
-    removeAuthCookie();
-  }
-}
-
+/**
+ * La session repose uniquement sur le cookie HttpOnly `auth_token` posé par le backend.
+ * Aucun token n'est lu ni stocké côté JavaScript.
+ */
 export const authService = {
-  /**
-   * Authentifie un utilisateur avec email et mot de passe
-   */
-  async login(credentials: LoginCredentials): Promise<AuthResponse> {
-    const { data } = await api.post<AuthResponse>(API_ROUTES.auth.login, credentials);
-
-    // Stocker les tokens et l'utilisateur
-    const storage = safeLocalStorage();
-    storage.setItem(TOKEN_KEY, data.token);
-    setAuthCookie(data.token);
-    if (data.refreshToken) {
-      storage.setItem(REFRESH_TOKEN_KEY, data.refreshToken);
-    }
-    storage.setItem(USER_KEY, JSON.stringify(data.user));
-
+  async login(credentials: LoginCredentials): Promise<User> {
+    const { data } = await api.post<User>(API_ROUTES.auth.login, credentials);
     return data;
   },
 
-  /**
-   * Déconnecte l'utilisateur
-   */
   async logout(): Promise<void> {
-    const storage = safeLocalStorage();
-
-    // Appeler l'endpoint de logout si disponible
     try {
       await api.post(API_ROUTES.auth.logout);
     } catch {
-      // Ignorer les erreurs de logout (token peut être expiré)
+      // Le cookie est de toute façon invalide ou déjà expiré
     }
-
-    // Nettoyer le storage
-    storage.removeItem(TOKEN_KEY);
-    storage.removeItem(REFRESH_TOKEN_KEY);
-    storage.removeItem(USER_KEY);
-    removeAuthCookie();
   },
 
-  /**
-   * Rafraîchit le token d'authentification
-   */
-  async refreshToken(): Promise<string | null> {
-    const storage = safeLocalStorage();
-    const refreshToken = storage.getItem(REFRESH_TOKEN_KEY);
-
-    if (!refreshToken) {
-      return null;
-    }
-
+  async getCurrentUser(): Promise<User | null> {
     try {
-      const { data } = await api.post<{ token: string }>(API_ROUTES.auth.refresh, {
-        refreshToken,
-      });
-
-      storage.setItem(TOKEN_KEY, data.token);
-      setAuthCookie(data.token);
-      return data.token;
-    } catch {
-      // Si le refresh échoue, déconnecter l'utilisateur
-      authService.logout();
-      return null;
-    }
-  },
-
-  /**
-   * Récupère le token actuel
-   */
-  getToken(): string | null {
-    return safeLocalStorage().getItem(TOKEN_KEY);
-  },
-
-  /**
-   * Récupère l'utilisateur actuel depuis le storage
-   */
-  getUser(): User | null {
-    const userStr = safeLocalStorage().getItem(USER_KEY);
-    if (!userStr) {
-      return null;
-    }
-
-    try {
-      return JSON.parse(userStr) as User;
+      const { data } = await api.get<User>(API_ROUTES.auth.me);
+      return data;
     } catch {
       return null;
     }
-  },
-
-  /**
-   * Vérifie si l'utilisateur est authentifié
-   */
-  isAuthenticated(): boolean {
-    return !!this.getToken();
-  },
-
-  syncSession(): void {
-    syncCookieWithStorage();
   },
 };

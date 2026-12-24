@@ -2,15 +2,17 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { isAxiosError } from 'axios';
 import { Button } from '@/src/components/ui/button';
 import { Input } from '@/src/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/src/components/ui/card';
 import { Checkbox } from '@/src/components/ui/checkbox';
-import { Link, useRouter, usePathname } from '@/src/navigation';
+import { useRouter } from '@/src/navigation';
 import { useSearchParams } from 'next/navigation';
 import { LanguageSwitcher } from '@/src/components/LanguageSwitcher';
 import { toast } from 'sonner';
 import { useAuth } from '@/src/hooks/use-auth';
+import { sanitizeRedirectPath } from '@/src/lib/navigation';
 
 export default function LoginContent() {
   const translations = useTranslations('auth');
@@ -28,13 +30,15 @@ export default function LoginContent() {
       await login({ email, password });
       toast.success(translations('loginSuccess') || 'Connexion réussie');
 
-      // Rediriger vers la page demandée ou le dashboard par défaut
-      const redirect = searchParams.get('redirect') || '/candidats';
-      router.push(redirect);
+      // Rediriger vers la page demandée (chemin interne uniquement) ou le dashboard par défaut
+      router.push(sanitizeRedirectPath(searchParams.get('redirect')));
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error
-        ? error.message
-        : translations('invalidCredentials') || 'Identifiants invalides';
+      const invalidCredentials = translations('invalidCredentials') || 'Identifiants invalides';
+      const errorMessage = isAxiosError(error) && error.response?.status === 401
+        ? invalidCredentials
+        : error instanceof Error
+          ? error.message
+          : invalidCredentials;
       toast.error(errorMessage);
     } finally {
       setIsLoading(false);
