@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 import { API_ROUTES } from '@/src/lib/api-routes';
+import { SpringPage, toPaginatedResponse } from '@/src/lib/pagination';
 import { Student, StudentFilters, StudentRequest, PaginatedResponse } from '@/src/types/candidat';
 import { toast } from 'sonner';
 import { ErrorHandler } from '@/src/lib/errorHandler';
@@ -14,35 +15,21 @@ export function useCandidats(filters?: StudentFilters) {
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
     queryFn: async (): Promise<PaginatedResponse<Student>> => {
-      // GET /students renvoie une simple liste filtrée (la pagination serveur est sur
-      // /students/page, sans filtres) : on ne transmet donc que les filtres au back
-      // et on pagine côt client.
-      const params: Record<string, unknown> = { ...filters };
-      delete params.page;
-      delete params.limit;
+      // Filtres et pagination sont appliqués par le serveur (/students/page).
+      // Les listes ne contiennent pas la photo : elle est chargée via useCandidat(id).
+      const { data } = await api.get<SpringPage<Student>>(API_ROUTES.students.page, {
+        params: {
+          firstName: filters?.firstName,
+          lastName: filters?.lastName,
+          phoneNumber: filters?.phoneNumber,
+          status: filters?.status,
+          requestedLicense: filters?.requestedLicense,
+          page,
+          size: limit,
+        },
+      });
 
-      const { data } = await api.get<Student[] | PaginatedResponse<Student>>(
-        API_ROUTES.students.list,
-        { params }
-      );
-
-      if (!Array.isArray(data)) {
-        return data;
-      }
-
-      const totalElements = data.length;
-      const totalPages = Math.max(1, Math.ceil(totalElements / limit));
-      const start = page * limit;
-
-      return {
-        content: data.slice(start, start + limit),
-        totalElements,
-        totalPages,
-        page,
-        size: limit,
-        first: page === 0,
-        last: page >= totalPages - 1,
-      };
+      return toPaginatedResponse(data);
     },
     retry: 1,
     retryDelay: 1000,

@@ -39,6 +39,7 @@ export interface Student {
   phoneNumber: string;
   requestedLicense: import('@/src/types/common').LicenseCategory;
   ownedLicense?: License[] | null;
+  /** Absent des listes (/students, /students/page) : uniquement renvoyé par GET /students/{id}. */
   photoBase64?: string;
   nextExam?: string;
 }
@@ -65,6 +66,7 @@ export interface StudentFilters {
 /**
  * Payload pour la création et la mise à jour d'un étudiant.
  * Contient uniquement les champs éditables (pas les champs générés par le backend).
+ * Côté back, schoolId est obligatoire.
  */
 export interface StudentRequest {
   name: HumanName;
@@ -75,8 +77,12 @@ export interface StudentRequest {
   requestedLicense: import('@/src/types/common').LicenseCategory;
   status: StudentStatus;
   schoolId?: string;
+  inscriptionId?: string;
+  inscriptionDate?: string;
+  inscriptionSchoolDate?: string;
   placeOfBirth?: string;
   fatherName?: HumanName;
   motherName?: HumanName;
+  ownedLicense?: License[];
   photoBase64?: string;
 }
