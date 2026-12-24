@@ -5,13 +5,20 @@ import { ExamSlot, ExamStudent } from '@/src/types/exam';
 import { toast } from 'sonner';
 import { ErrorHandler } from '@/src/lib/errorHandler';
 
-export function useExamSlots(month?: string) {
+interface ExamSlotsOptions {
+  /** true = créneaux actifs uniquement, false = inactifs uniquement, absent = tous. */
+  active?: boolean;
+}
+
+export function useExamSlots(options?: ExamSlotsOptions) {
+  const active = options?.active;
+
   return useQuery({
-    queryKey: ['exam-slots', month],
+    queryKey: ['exam-slots', { active }],
     placeholderData: keepPreviousData,
     staleTime: 60 * 1000,
     queryFn: async () => {
-      const params = month ? { month } : {};
+      const params = active === undefined ? {} : { active };
       const { data } = await api.get<ExamSlot[]>(API_ROUTES.examSlots.list, { params });
       return data;
     },

@@ -25,8 +25,9 @@ export default function PlanningExamsContent() {
   const locale = (params?.locale as string) ?? 'fr';
   const dateLocale = locale === 'ar' ? arDZ : fr;
 
-  const monthKey = format(selectedDate, 'yyyy-MM');
-  const { data: examSlots, isLoading } = useExamSlots(monthKey);
+  // Tous les créneaux sont chargés une fois (l'API ne filtre pas par mois) ;
+  // le mois affiché est filtré côté client ci-dessous.
+  const { data: examSlots, isLoading } = useExamSlots();
   const createSlot = useCreateExamSlot();
 
   const handleCreateSlot = (date: Date) => {
@@ -60,7 +61,7 @@ export default function PlanningExamsContent() {
     setSelectedDate(new Date());
   }
 
-  // Filtrer créneaux du mois sélectionné (redondant si l'API filtre déjà, mais sécurité)
+  // Filtrer les créneaux du mois sélectionné
   const filteredSlots = (examSlots || []).filter((slot) => {
     const slotDate = new Date(slot.examDate);
     return (

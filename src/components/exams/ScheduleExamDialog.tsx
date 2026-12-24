@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import {
     Dialog,
     DialogContent,
@@ -13,10 +12,9 @@ import {
 import { Button } from '@/src/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/src/components/ui/select';
 import { Label } from '@/src/components/ui/label';
-import { ExamSlot, ExamCategory, ExamStatus, Exam } from '@/src/types/exam';
-import { useCreateExamStudent } from '@/src/hooks/use-exam-slots';
+import { ExamCategory, ExamStatus, Exam } from '@/src/types/exam';
+import { useCreateExamStudent, useExamSlots } from '@/src/hooks/use-exam-slots';
 import { useExams } from '@/src/hooks/use-exams';
-import api from '@/src/lib/api';
 import { formatDate } from '@/src/lib/utils';
 import { toast } from 'sonner';
 import { Calendar } from 'lucide-react';
@@ -39,15 +37,8 @@ export default function ScheduleExamDialog({
     const createExamStudent = useCreateExamStudent();
     const { data: studentExams } = useExams(studentId);
 
-    // Fetch active exam slots
-    const { data: activeSlots, isLoading } = useQuery({
-        queryKey: ['exam-slots', 'active'],
-        queryFn: async () => {
-            const { data } = await api.get('/ExamSlot', { params: { active: true } });
-            return data as ExamSlot[];
-        },
-        enabled: open,
-    });
+    // Créneaux actifs (GET /exam-slots?active=true)
+    const { data: activeSlots, isLoading } = useExamSlots({ active: true });
 
     // Filter slots to exclude dates where student already has an exam
     const availableSlots = activeSlots?.filter(slot => {
